@@ -49,7 +49,15 @@ Each character has a synthesized voice cry. You hear your own when you get hit, 
 5. Anyone with the code can join a match that is already running.
 6. When someone wins, the scoreboard shows for 5 seconds and everyone returns to the room.
 
-Multiplayer is peer-to-peer over WebRTC (PeerJS). The room creator's browser hosts the match and runs the bots, so the host should keep the tab open. A few strict networks (some corporate or mobile networks) can block direct peer connections.
+Multiplayer first tries a direct peer-to-peer link over WebRTC (PeerJS). The room creator's browser hosts the match and runs the bots, so the host should keep the tab open.
+
+Many networks (mobile data, college or office Wi-Fi, some home routers) block direct links. For those, the game falls back to a **relay server** (`server.py`) that passes the room's messages between players. The relay only works on a copy of the game served by `server.py`:
+
+- **Render (recommended):** click the Render deploy link. It runs `server.py`, which serves the game and the relay together, for free. Free Render services sleep after 15 minutes idle, so the first visit can take about a minute to wake up.
+- **Locally:** `pip install -r requirements.txt` then `python server.py` and open http://localhost:8080.
+- **GitHub Pages copy:** set `RELAY_URL` in `index.html` to `wss://<your-render-service>.onrender.com/relay` so rooms there can use your Render relay too.
+
+The private-room lobby says whether the relay is on.
 
 ## Features
 - Small, compact camp map with tents, a cabin, a mess canopy, sandbags, crates, barrels and log piles for cover
