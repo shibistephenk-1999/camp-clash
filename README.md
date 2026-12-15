@@ -2,6 +2,10 @@
 
 A browser first-person shooter: a free-for-all against AI bots in a small fenced forest camp.
 
+## ▶ Play now
+
+**[https://camp-clash.onrender.com](https://camp-clash.onrender.com)**
+
 ## Play
 Open `index.html` through any static web server, for example:
 
