@@ -827,38 +827,48 @@ function urlRoom(c){try{history.replaceState(null,'',location.pathname+'?room='+
 function genCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.random()*A.length|0];return s}
 function myName(){return ($('name').value.trim()||'Player').slice(0,14)}
 function netClose(){try{NET.conns.forEach(c=>c.close())}catch(e){}try{NET.conn&&NET.conn.close()}catch(e){}try{NET.peer&&NET.peer.destroy()}catch(e){}
- const rl=NET.relay;Object.assign(NET,{mode:'solo',peer:null,conn:null,conns:new Map(),players:new Map(),phase:'menu',myId:'h',ready:false,cd:0,shots:[],lobby:null,relay:null,relayOK:false});try{rl&&rl.close()}catch(e){}}
-/* ---- relay fallback: when a direct WebRTC link can't be made (strict NAT, mobile data), traffic goes through server.py's /relay ---- */
-const RELAY_URL=''; // set to 'wss://<your-render-service>.onrender.com/relay' so the GitHub Pages copy can use your relay too
-function relayURL(){if(RELAY_URL)return RELAY_URL;const h=location.hostname;if(location.protocol==='file:'||/github\.io$/.test(h)||/claude|anthropic/.test(h))return null;return (location.protocol==='https:'?'wss://':'ws://')+location.host+'/relay'}
+ const rs=NET.relays||[],code=NET.code,wasHost=NET.mode==='host';clearInterval(NET.relayIv);clearInterval(NET.relayPing);
+ if(wasHost&&code)rs.forEach(c=>{try{c.publish(RT+code+'/all',enc({op:'hostgone'}))}catch(e){}});
+ Object.assign(NET,{mode:'solo',peer:null,conn:null,conns:new Map(),players:new Map(),phase:'menu',myId:'h',ready:false,cd:0,shots:[],lobby:null,relays:[],relayOK:false,relayConn:null,relayIv:0,relayPing:0});
+ setTimeout(()=>rs.forEach(c=>{try{c.end(true)}catch(e){}}),400)}
+/* ---- relay fallback: when a direct WebRTC link can't be made (mobile data, strict Wi-Fi/routers), room traffic goes through
+   free public MQTT brokers over secure WebSockets. The host listens on all of them; a guest uses whichever answers first. ---- */
+const BROKERS=[{u:'wss://broker.hivemq.com:8884/mqtt'},{u:'wss://broker.emqx.io:8084/mqtt'},{u:'wss://public.cloud.shiftr.io:443/mqtt',o:{username:'public',password:'public'}}];
+const RT='campclash-v3/',enc=o=>JSON.stringify(o),qosOf=m=>m&&(m.t==='st'||m.t==='snap'||m.t==='shot')?0:1;
+function loadMqtt(){if(window.mqtt)return Promise.resolve();return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the relay library.'));document.head.appendChild(s)})}
+function mq(b,will){return mqtt.connect(b.u,Object.assign({connectTimeout:10000,reconnectPeriod:3000,clean:true,keepalive:20,will},b.o||{}))}
+const parse=buf=>{try{const d=JSON.parse(buf.toString());return d&&typeof d==='object'?d:null}catch(e){return null}};
 function relayConn(id,sendFn,kick){const h={};const c={peer:id,open:true,send:m=>{if(c.open)sendFn(m)},close:()=>{if(!c.open)return;c.open=false;try{kick&&kick()}catch(e){}c._emit('close')},on:(e,f)=>{(h[e]=h[e]||[]).push(f);return c},_emit:(e,a)=>{(h[e]||[]).forEach(f=>{try{f(a)}catch(err){console.error(err)}})}};return c}
-const wsSend=(ws,o)=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
-function hostRelay(code,tries=0){const u=relayURL();if(!u||NET.mode!=='host'||NET.code!==code)return;let ws;try{ws=new WebSocket(u)}catch(e){return}NET.relay=ws;const gs=new Map();let ok=false;renderRelay();
- ws.onopen=()=>wsSend(ws,{op:'host',code});
- ws.onmessage=ev=>{let d;try{d=JSON.parse(ev.data)}catch(e){return}
-  if(d.op==='hosted'){ok=true;NET.relayOK=true;renderRelay()}
-  else if(d.op==='conn'){const id=String(d.id);const c=relayConn(id,m=>wsSend(ws,{op:'to',id,m}),()=>wsSend(ws,{op:'kick',id}));gs.set(id,c);hostConn(c)}
-  else if(d.op==='from'){const c=gs.get(String(d.id));if(c)c._emit('data',d.m)}
-  else if(d.op==='close'){const c=gs.get(String(d.id));if(c){gs.delete(c.peer);c.open=false;c._emit('close')}}};
- ws.onclose=()=>{gs.forEach(c=>{c.open=false;c._emit('close')});gs.clear();if(NET.relay!==ws)return;NET.relay=null;NET.relayOK=false;renderRelay();
-  if(NET.mode==='host'&&NET.code===code&&(ok||tries<6))setTimeout(()=>{if(!NET.relay)hostRelay(code,ok?0:tries+1)},ok?2000:6000)}}
-function joinRelay(code,J,onFail){const u=relayURL();if(!u){onFail('none');return}let ws;try{ws=new WebSocket(u)}catch(e){onFail('none');return}let settled=false;
- const c=relayConn('h',m=>wsSend(ws,{op:'m',m}),()=>{try{ws.close()}catch(e){}});
- const to=setTimeout(()=>{if(!settled){settled=true;try{ws.close()}catch(e){}onFail('timeout')}},70000);
- ws.onopen=()=>wsSend(ws,{op:'join',code});
- ws.onmessage=ev=>{let d;try{d=JSON.parse(ev.data)}catch(e){return}
-  if(d.op==='joined'){if(settled)return;settled=true;clearTimeout(to);if(J.done){try{ws.close()}catch(e){}return}NET.relay=ws;clientOpened(c,code,J)}
-  else if(d.op==='err'){if(settled)return;settled=true;clearTimeout(to);try{ws.close()}catch(e){}onFail(String(d.e))}
-  else if(d.op==='m')c._emit('data',d.m);
-  else if(d.op==='hostgone'&&c.open){c.open=false;c._emit('close')}};
- ws.onclose=()=>{clearTimeout(to);if(!settled){settled=true;onFail('closed');return}if(c.open){c.open=false;c._emit('close')}}}
+function hostRelay(code){loadMqtt().then(()=>{if(NET.mode!=='host'||NET.code!==code)return;const T=RT+code,gs=new Map();NET.relays=[];
+ for(const b of BROKERS){let c;try{c=mq(b,{topic:T+'/all',payload:enc({op:'hostgone'}),qos:0,retain:false})}catch(e){continue}NET.relays.push(c);
+  c.on('connect',()=>{c.subscribe(T+'/h',{qos:1});if(NET.code===code){NET.relayOK=true;renderRelay()}});
+  c.on('error',()=>{});
+  c.on('message',(topic,buf)=>{const d=parse(buf);if(!d||NET.mode!=='host'||NET.code!==code)return;const id=String(d.id||'');if(!/^q[a-z0-9]{6,16}$/.test(id))return;
+   const gt=T+'/g/'+id;let g=gs.get(id);
+   if(d.op==='join'){if(!g){const conn=relayConn(id,m=>c.publish(gt,enc({op:'m',m}),{qos:qosOf(m)}),()=>c.publish(gt,enc({op:'kicked'}),{qos:1}));g={conn,c,seen:Date.now()};gs.set(id,g);conn.on('close',()=>{if(gs.get(id)===g)gs.delete(id)});c.publish(gt,enc({op:'joined'}),{qos:1});hostConn(conn)}
+    else if(g.c===c)c.publish(gt,enc({op:'joined'}),{qos:1});return}
+   if(!g||g.c!==c)return;g.seen=Date.now();
+   if(d.op==='m')g.conn._emit('data',d.m);else if(d.op==='bye'&&g.conn.open){g.conn.open=false;g.conn._emit('close')}})}
+ NET.relayIv=setInterval(()=>{const now=Date.now();gs.forEach(g=>{if(now-g.seen>15000&&g.conn.open){g.conn.open=false;g.conn._emit('close')}})},3000)},()=>{renderRelay()})}
+function joinRelay(code,J,onFail){loadMqtt().then(()=>{if(J.done)return;const id='q'+Math.random().toString(36).slice(2,12),T=RT+code;let won=false,left=BROKERS.length;const all=[];
+ const lose=c=>{try{c.end(true)}catch(e){}if(--left===0&&!won)onFail('notfound')};
+ for(const b of BROKERS){let c;try{c=mq(b,{topic:T+'/h',payload:enc({op:'bye',id}),qos:0,retain:false})}catch(e){if(--left===0&&!won)onFail('notfound');continue}all.push(c);
+  let iv=0,n=0,done=false,conn=null;const to=setTimeout(()=>{if(!done){done=true;clearInterval(iv);lose(c)}},9000);
+  c.on('error',()=>{});
+  c.on('connect',()=>{if(done||conn)return;c.subscribe([T+'/g/'+id,T+'/all'],{qos:1},()=>{const ask=()=>c.publish(T+'/h',enc({op:'join',id}),{qos:1});ask();iv=setInterval(()=>{if(++n<6&&!done)ask()},1300)})});
+  c.on('message',(topic,buf)=>{const d=parse(buf);if(!d)return;
+   if(d.op==='joined'&&!done){done=true;clearTimeout(to);clearInterval(iv);if(won||J.done){try{c.end(true)}catch(e){}return}won=true;all.forEach(o=>{if(o!==c)try{o.end(true)}catch(e){}});
+    conn=relayConn('h',m=>c.publish(T+'/h',enc({op:'m',id,m}),{qos:qosOf(m)}),()=>{try{c.publish(T+'/h',enc({op:'bye',id}),{qos:1})}catch(e){}setTimeout(()=>{try{c.end()}catch(e){}},300)});
+    NET.relays=[c];NET.relayConn=conn;NET.relayPing=setInterval(()=>{if(c.connected)c.publish(T+'/h',enc({op:'ping',id}))},4000);clientOpened(conn,code,J)}
+   else if(conn&&d.op==='m')conn._emit('data',d.m);
+   else if(conn&&(d.op==='hostgone'||d.op==='kicked')&&conn.open){conn.open=false;conn._emit('close')}})}},e=>onFail('none'))}
 function clientOpened(c,code,J){J.done=true;NET.mode='client';NET.conn=c;NET.code=code;busy(false);urlRoom(code);c.on('data',onClientMsg);c.on('close',()=>{if(NET.mode==='client'&&NET.conn===c)toMenu('The host closed the room.')});send(c,{t:'hello',name:myName(),ch:set.char})}
-function renderRelay(){const el=$('lrelay');if(!el)return;el.textContent=NET.mode!=='host'?(NET.relay?'Connected through the relay server.':'Connected directly to the host.'):!relayURL()?'Direct connections only on this copy of the game. Friends on strict networks (mobile data, some Wi-Fi) may not get in.':NET.relayOK?'Relay server on: friends on any network can join.':'Connecting to the relay server… (up to a minute if it was asleep)'}
+function renderRelay(){const el=$('lrelay');if(!el)return;el.textContent=NET.mode!=='host'?(NET.relayConn?'Connected through the relay.':'Connected directly to the host.'):NET.relayOK?'Relay on: friends on any network can join.':'Connecting to the relay…'}
 function busy(b,txt){['create','join','invJoin','play'].forEach(id=>$(id).disabled=b);$('merr').textContent=txt||''}
 function becomeHost(code,peer){NET.mode='host';NET.peer=peer;NET.code=code;NET.myId='h';NET.phase='lobby';player.id='h';player.name=myName();
  NET.players=new Map([['h',{id:'h',name:player.name,ready:false,color:HCOLORS[0],ch:charById(set.char).id}]]);player.color=HCOLORS[0];busy(false);urlRoom(code);showLobby();pushLobby();hostRelay(code)}
 async function createRoom(){busy(true,'Opening a room…');
- const relayOnly=why=>{if(relayURL()){becomeHost(genCode(),null)}else busy(false,why)};
+ const relayOnly=why=>becomeHost(genCode(),null);
  try{await loadPeer()}catch(e){relayOnly(e.message);return}
  const tryOpen=(n)=>{const code=genCode();const peer=new Peer(PFX+code,ICE);
   peer.on('open',()=>becomeHost(code,peer));
@@ -868,9 +878,9 @@ async function createRoom(){busy(true,'Opening a room…');
  tryOpen(0)}
 async function joinRoom(code){code=(code||'').trim().toUpperCase();if(code.length<4){$('merr').textContent='Enter the room code your friend shared.';return}
  busy(true,'Joining room '+code+'…');const J={done:false};let viaRelay=false;
- const relay=why=>{if(J.done||viaRelay)return;viaRelay=true;if(!relayURL()){J.done=true;busy(false,why);return}
-  $('merr').textContent='No direct link to the host, trying the relay server… (up to a minute if it was asleep)';
-  joinRelay(code,J,e=>{if(J.done)return;J.done=true;busy(false,e==='notfound'?(/not found/.test(why)?why:'Room '+code+' was not found. Check the code, or the host may have left.'):e==='full'?'That room is full.':why+' The relay server could not be reached either.')})};
+ const relay=why=>{if(J.done||viaRelay)return;viaRelay=true;
+  $('merr').textContent='No direct link to the host, connecting through the relay…';
+  joinRelay(code,J,e=>{if(J.done)return;J.done=true;busy(false,e==='notfound'?'Room '+code+' was not found. Check the code, and make sure the host still has the room open.':e==='full'?'That room is full.':why+' The relay could not reach the host either. Check your internet connection.')})};
  let peer=null;const fail=t=>{try{peer&&peer.destroy()}catch(e){}if(NET.peer===peer)NET.peer=null;relay(t)};
  try{await loadPeer()}catch(e){relay(e.message);return}
  peer=new Peer(ICE);NET.peer=peer;

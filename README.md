@@ -51,11 +51,7 @@ Each character has a synthesized voice cry. You hear your own when you get hit, 
 
 Multiplayer first tries a direct peer-to-peer link over WebRTC (PeerJS). The room creator's browser hosts the match and runs the bots, so the host should keep the tab open.
 
-Many networks (mobile data, college or office Wi-Fi, some home routers) block direct links. For those, the game falls back to a **relay server** (`server.py`) that passes the room's messages between players. The relay only works on a copy of the game served by `server.py`:
-
-- **Render (recommended):** click the Render deploy link. It runs `server.py`, which serves the game and the relay together, for free. Free Render services sleep after 15 minutes idle, so the first visit can take about a minute to wake up.
-- **Locally:** `pip install -r requirements.txt` then `python server.py` and open http://localhost:8080.
-- **GitHub Pages copy:** set `RELAY_URL` in `index.html` to `wss://<your-render-service>.onrender.com/relay` so rooms there can use your Render relay too.
+Many networks (mobile data, college or office Wi-Fi, some home routers) block direct links. For those players the game falls back to a **relay** automatically: room messages go through free public MQTT brokers (HiveMQ, EMQX, shiftr.io) over secure WebSockets. Nothing to set up, and it works on GitHub Pages, Render or any static host. Relayed games have a little more delay than direct ones. Relay traffic (player names, positions, room code) passes through those public brokers, so don't put anything private in your player name.
 
 The private-room lobby says whether the relay is on.
 
