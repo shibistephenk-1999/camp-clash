@@ -12,6 +12,29 @@ python -m http.server 8090
 Then go to http://localhost:8090
 
 
+
+## Maps
+
+Pick a map on the main menu (or in your private room if you're the host), or choose **Random each match**.
+
+- **Pinecrest Camp**: forest hunting camp with cabins, tents, a trench and a lookout tower.
+- **Roadside**: an open highway with four abandoned vehicles (semi, box van, pickup, sedan) as almost the only cover. The vehicles park in different spots every match.
+- **Junkyard**: tight lanes between crushed-car stacks and shipping containers, with a climbable sniper perch.
+
+A minimap in the top-left shows the map's outline and your own position. It never shows other players unless your recon heli is up.
+
+## Killstreaks
+
+Kills in a row without dying unlock a reward. Rewards stay ready until you use them.
+
+| Streak | Key | Reward |
+|---|---|---|
+| 3 | `4` | **Recon Heli**: circles the map for 30 s and shows every enemy on your minimap |
+| 5 | `5` | **Sentry Turret**: placed in front of you, auto-fires at enemies for 60 s; its kills count as yours |
+| 8 | `6` | **Bomber**: carpet-bombs the map and kills every other player once (they respawn if the match isn't over) |
+
+The heli and turret can be shot down: it takes one full rifle magazine plus half of the next. Bots earn and use killstreaks too.
+
 ## Characters
 
 Pick one of 10 original anime-style fighters on the main menu: Sakura, Hana, Rei, Yuki, Akane, Mio, Nana, Kaito, Ren and Shiro. Bots wear the other characters, and in a private room everyone sees each other's pick.
