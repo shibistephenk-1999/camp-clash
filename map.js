@@ -81,7 +81,7 @@ const mCloth1=M({color:0x7c7a62,side:THREE.DoubleSide}),mCloth2=M({color:0x9a8b6
    parts, so raycasts stay cheap via bounding-box culling).
    ===================================================================== */
 const G={},_o=new THREE.Object3D(),cols=[];
-function col(x,z,w,d,y0,y1){cols.push([x-w/2,x+w/2,z-d/2,z+d/2,y0,y1]);addCol(x,z,w,d,y0,y1)}
+function col(x,z,w,d,y0,y1,sl){cols.push([x-w/2,x+w/2,z-d/2,z+d/2,y0,y1]);addCol(x,z,w,d,y0,y1,sl)}
 function part(geo,mat,x,y,z,o={}){const solid=o.solid!==false,cast=o.cast!==false;
  const cell=solid?(Math.floor((x+26)/13)+'_'+Math.floor((z+26)/13)):'a',k=mat.uuid+(solid?'S':'n')+(cast?'c':'x')+cell;
  _o.position.set(x,y,z);_o.rotation.set(o.rx||0,o.ry||0,o.rz||0,o.order||'XYZ');_o.scale.set(o.sx||1,o.sy||1,o.sz||1);_o.updateMatrix();
@@ -245,7 +245,7 @@ poles.forEach(([x,z])=>{cyl(.1,3.5,x,1.75,z,mBark,{n:7});blk(.5,.08,.08,x,3.25,z
  cyl(.16,11.4,0,H+rise+.08,cz,mBark,{n:8,rz:PI/2});
  const sh=new THREE.Shape();sh.moveTo(-3,0);sh.lineTo(3,0);sh.lineTo(0,rise*.83*1.0);sh.closePath();const gg=new THREE.ExtrudeGeometry(sh,{depth:.2,bevelEnabled:false});
  [-4.95,4.75].forEach(x=>part(gg,mWood,x,H,cz,{ry:PI/2,uw:1.4}));
- col(0,cz,11.2,7.4,H,H+rise);
+ col(0,cz,11.2,7.4,H,H+rise,'x');
  // chimney (stone) at back-left, inside hearth
  blk(1.5,1,1,-3.7,0,-22.2,mMason,{uw:1.2});blk(1,4.2,.8,-3.7,1,-22.45,mMason,{uw:1.2});blk(1.2,.15,1,-3.7,5.2,-22.45,mMason,{solid:false,col:false});
  blk(.8,.55,.1,-3.7,.1,-21.69,mCoal,{solid:false,col:false});
@@ -345,7 +345,7 @@ crate(-24.9,-6.6,2);crate(-11.5,5.3,2);bags(-13.7,6.4,2.8,true);
   [-1,1].forEach(s=>{const px=x+(alongX?s*(len/2+.08):0),pz=z+(alongX?0:s*(len/2+.08));cyl(.05,h+.4,px,(h+.4)/2,pz,mLog,{n:5,solid:false});
    const gx=px+(alongX?s*1.1:0),gz=pz+(alongX?0:s*1.1);beam(px,h+.2,pz,gx,0,gz,.012,mRope,{n:3,solid:false,cast:false});cyl(.03,.25,gx,.1,gz,mLog,{n:4,solid:false,cast:false})});
   [-1,1].forEach(s=>[-1,1].forEach(q=>{const sx=x+(alongX?q*len*.35:s*(w/2+.5)),sz=z+(alongX?s*(w/2+.5):q*len*.35);cyl(.025,.22,sx,.1,sz,mLog,{n:4,solid:false,cast:false})}));
-  if(alongX)col(x,z,len,w,0,h);else col(x,z,w,len,0,h)}
+  if(alongX)col(x,z,len,w,0,h,'x');else col(x,z,w,len,0,h,'z')}
  tent(-20.5,13.3,false,1.8,mTent);tent(-20.5,20.6,false,1.8,mKhaki);tent(-13.5,21.8,true,1.75,mTent);
  // footlockers + rifle rack
  blk(1,.5,.55,-17.9,0,12.6,mPaint,{uw:0});blk(1,.5,.55,-17.9,0,19.6,mPaint,{uw:0});
@@ -379,7 +379,7 @@ crate(-4.4,6.8,2,1.15);
  // peaked canopy with slight sag
  const cg=new THREE.PlaneGeometry(9.6,6.6,12,8);const p=cg.attributes.position;for(let i=0;i<p.count;i++){const u=p.getX(i),v=p.getY(i);p.setZ(i,(3.62-Math.abs(u)/4.8*.85)-Math.sin((1-Math.abs(v)/3.3)*PI)*.0+ -.12*Math.cos(u/4.8*PI*2.5)*Math.cos(v/3.3*PI/2))}cg.computeVertexNormals();
  // ridge runs along z through x=0? canopy is gabled along x: height falls off with |x|
- put(cg,mKhaki,0,0,cz,{rx:-PI/2});
+ put(cg,mKhaki,0,0,cz,{rx:-PI/2});col(0,cz,9.6,6.6,2.72,3.58,'z');
  cyl(.08,6.6,0,3.62,cz,mLog,{n:6,rx:PI/2,solid:false});
  // tables + benches
  [[-1.6,16.9],[1.7,19.25]].forEach(([x,z])=>{blk(2.8,.08,.9,x,.72,z,mWood,{col:false});[[-1.2,-.35],[1.2,-.35],[-1.2,.35],[1.2,.35]].forEach(([a,b])=>blk(.08,.72,.08,x+a,0,z+b,mLog,{col:false}));col(x,z,2.8,.9,0,.8);

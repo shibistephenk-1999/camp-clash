@@ -36,7 +36,7 @@ Multiplayer is peer-to-peer over WebRTC (PeerJS). The room creator's browser hos
 |---|---|
 | W A S D | Move |
 | Shift | Sprint |
-| Space | Jump |
+| Space | Jump (hold at a ledge or wall to climb up) |
 | C | Crouch |
 | Left mouse | Fire |
 | Right mouse | Aim down sights |
