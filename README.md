@@ -11,6 +11,13 @@ python -m http.server 8090
 
 Then go to http://localhost:8090
 
+
+## Characters
+
+Pick one of 10 original anime-style fighters on the main menu: Sakura, Hana, Rei, Yuki, Akane, Mio, Nana, Kaito, Ren and Shiro. Bots wear the other characters, and in a private room everyone sees each other's pick.
+
+Each character has a synthesized voice cry. You hear your own when you get hit, and the other character's when you hit or kill them. Turn it off with **Anime voice cries** on the menu.
+
 ## Multiplayer (private rooms)
 1. Enter your name and press **Create private room**.
 2. Share the invite link (`…/?room=CODE`) or the 5-letter code.
